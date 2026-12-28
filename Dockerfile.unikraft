@@ -1,6 +1,8 @@
 # Root filesystem for the unikernel (see Kraftfile). Only Node, the shared
 # libraries it links against, and the app are copied into the final image.
-FROM node:24-slim AS build
+# Alpine's Node is built position-independent, which Unikraft's ELF loader
+# requires; the Debian-based images ship a fixed-address binary it rejects.
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
@@ -11,7 +13,7 @@ COPY client ./client
 RUN set -eu; \
     mkdir -p /rootfs/usr/bin /rootfs/tmp /rootfs/etc; \
     cp /usr/local/bin/node /rootfs/usr/bin/node; \
-    for lib in $(ldd /usr/local/bin/node | grep -o '/[^ ]*'); do \
+    for lib in $(/lib/ld-musl-x86_64.so.1 --list /usr/local/bin/node | grep -o '/[^ ]*'); do \
         mkdir -p "/rootfs$(dirname "$lib")"; \
         cp -L "$lib" "/rootfs$lib"; \
     done; \
