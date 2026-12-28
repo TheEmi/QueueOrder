@@ -1,0 +1,15 @@
+spec: v0.6
+
+name: queue-order
+
+# The catalog's node runtimes stop at 21 and this app needs 24, so run the
+# stock Node binary on Unikraft's binary-compatible kernel instead.
+runtime: base:latest
+
+rootfs: ./Dockerfile.unikraft
+
+cmd: ["/usr/bin/node", "/app/server.mjs"]
+
+env:
+  NODE_ENV: production
+  PORT: "3000"

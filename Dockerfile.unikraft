@@ -1,0 +1,23 @@
+# Root filesystem for the unikernel (see Kraftfile). Only Node, the shared
+# libraries it links against, and the app are copied into the final image.
+FROM node:24-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY app.mjs server.mjs services.js store.js ./
+COPY client ./client
+
+# Gather the node binary and every library it loads into /rootfs.
+RUN set -eu; \
+    mkdir -p /rootfs/usr/bin /rootfs/tmp /rootfs/etc; \
+    cp /usr/local/bin/node /rootfs/usr/bin/node; \
+    for lib in $(ldd /usr/local/bin/node | grep -o '/[^ ]*'); do \
+        mkdir -p "/rootfs$(dirname "$lib")"; \
+        cp -L "$lib" "/rootfs$lib"; \
+    done; \
+    echo "node:x:1000:1000::/app:/sbin/nologin" > /rootfs/etc/passwd; \
+    echo "127.0.0.1 localhost" > /rootfs/etc/hosts
+
+FROM scratch
+COPY --from=build /rootfs /
+COPY --from=build /app /app
